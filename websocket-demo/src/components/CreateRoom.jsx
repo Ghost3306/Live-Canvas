@@ -1,3 +1,5 @@
+import "./CreateRoom.css";
+
 function CreateRoom({ onCreate }) {
   const generateCode = async () => {
     const characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
@@ -21,31 +23,18 @@ function CreateRoom({ onCreate }) {
       }
 
       const data = await response.json();
-     
     } catch (error) {
       console.error("Error creating room:", error);
       alert("Could not send room code to server. Check console for details.");
     }
 
-    
     onCreate(code);
   };
 
   return (
-    <div style={{ marginTop: "20px", color: "#212529" }}>
-      <h3>Create Room</h3>
-      <button
-        onClick={generateCode}
-        style={{
-          padding: "10px 20px",
-          backgroundColor: "#007bff",
-          color: "white",
-          border: "none",
-          borderRadius: "6px",
-          cursor: "pointer",
-          fontWeight: "bold",
-        }}
-      >
+    <div className="create-room-card">
+      <h3 className="create-room-title">Create Room</h3>
+      <button onClick={generateCode} className="create-room-btn">
         Generate Code
       </button>
     </div>

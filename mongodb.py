@@ -56,3 +56,27 @@ if __name__ == "__main__":
         "year": int(input("Enter year: ").strip())
     }
     insert_data(db_name, collection_name, sample_data)
+
+
+def create_user(db_name, username, password_hash):
+    """Register a new user if the username is not taken."""
+    client = MongoClient(MONGO_URI)
+    db = client[db_name]
+    users = db["users"]
+
+    if users.find_one({"username": username}):
+        client.close()
+        return False
+
+    users.insert_one({"username": username, "password": password_hash})
+    client.close()
+    return True
+
+
+def get_user(db_name, username):
+    """Fetch a user document by username."""
+    client = MongoClient(MONGO_URI)
+    db = client[db_name]
+    user = db["users"].find_one({"username": username})
+    client.close()
+    return user

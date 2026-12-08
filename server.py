@@ -5,10 +5,11 @@ from flask import Flask, jsonify, request
 from flask_cors import CORS
 import json
 from mongodb import create_collection,insert_data,get_room_data
-
+from werkzeug.security import generate_password_hash, check_password_hash
+from mongodb import create_collection, insert_data, get_room_data, create_user, get_user
 # Flask setup
 app = Flask(__name__)
-CORS(app, origins=["*"])
+CORS(app, resources={r"/*": {"origins": "*"}}, supports_credentials=False)
 
 created_rooms = []
 
@@ -33,7 +34,37 @@ def get_rooms():
     return jsonify({"rooms": created_rooms})
 
 
+@app.route("/register", methods=["POST"])
+def register():
+    data = request.get_json()
+    username = (data.get("username") or "").strip()
+    password = data.get("password") or ""
+
+    if len(username) < 3 or len(password) < 4:
+        return jsonify({"error": "Username (3+ chars) and password (4+ chars) required"}), 400
+
+    hashed_pw = generate_password_hash(password)
+    if not create_user("test-canvas", username, hashed_pw):
+        return jsonify({"error": "Username already exists"}), 409
+
+    return jsonify({"status": "ok", "username": username}), 201
+
+
+@app.route("/login", methods=["POST"])
+def login():
+    data = request.get_json()
+    username = (data.get("username") or "").strip()
+    password = data.get("password") or ""
+
+    user = get_user("test-canvas", username)
+    if not user or not check_password_hash(user["password"], password):
+        return jsonify({"error": "Invalid username or password"}), 401
+
+    return jsonify({"status": "ok", "username": username}), 200
+
+
 def run_flask():
+    
     app.run(host="0.0.0.0", port=5000, debug=False)
 
 
@@ -72,15 +103,18 @@ async def handle_connection(websocket):
                     continue
 
                 # Save new stroke data in MongoDB
+                # Save new stroke data in MongoDB
                 if data.get("type") == "stroke":
                     document = {"room_code": room_code, "data": data}
                     insert_data("test-canvas", room_code, document)
                     print(f"Inserted stroke into MongoDB for room: {room_code}")
 
-                    # Broadcast to all connected clients
+                    # Broadcast to all OTHER connected clients
                     broadcast_message = json.dumps(data)
                     disconnected = []
                     for client in connected_clients:
+                        if client == websocket:   # <-- ADD THESE 2 LINES
+                            continue              # <--
                         try:
                             await client.send(broadcast_message)
                         except Exception:
@@ -88,7 +122,7 @@ async def handle_connection(websocket):
                     for dc in disconnected:
                         connected_clients.discard(dc)
 
-                    print(f"Broadcasted to {len(connected_clients)} clients")
+                    print(f"Broadcasted to {len(connected_clients) - 1} clients")
 
             except json.JSONDecodeError:
                 print(f"Invalid JSON message: {message}")
@@ -118,3 +152,4 @@ if __name__ == "__main__":
 
     # Run WebSocket on main thread
     asyncio.run(start_websocket())
+

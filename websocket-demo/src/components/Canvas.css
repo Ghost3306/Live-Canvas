@@ -1,20 +1,383 @@
-
-
-.canvas-wrapper {
+/* Studio Dot-Grid Workspace */
+.canvas-workspace {
   display: flex;
   justify-content: center;
   align-items: center;
-  margin-top: 20px;
-  cursor: url("/pen.png") 0 24, auto;
+  gap: 24px;
+  min-height: 100vh;
+  padding: 76px 24px 32px;
+  box-sizing: border-box;
+  position: relative;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: #f4f6fb;
+  background-image: radial-gradient(#cbd5e1 1.2px, transparent 1.2px);
+  background-size: 24px 24px;
+  color: #0f172a;
 }
 
-/* Show pen icon when hovering over canvas */
-.canvas-wrapper canvas:hover {
-  cursor: url("/pen.png") 0 24, auto;
+/* Clickable Floating Room Code Pill */
+.canvas-room-badge {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 10px 22px;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #1e293b;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 999px;
+  box-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.1);
+  cursor: pointer;
+  animation: slideDownFade 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
+.canvas-room-badge:hover {
+  background: #ffffff;
+  border-color: rgba(79, 70, 229, 0.35);
+  color: #4f46e5;
+  box-shadow: 0 10px 26px -6px rgba(79, 70, 229, 0.22);
+  transform: translateX(-50%) translateY(-2px);
+}
 
-/* Optional: Always show the pen cursor (not just hover) */
-/* .canvas-wrapper canvas {
-  cursor: url("/pen.png") 0 24, auto;
-} */
+.canvas-room-badge:active {
+  transform: translateX(-50%) scale(0.96);
+}
+
+.canvas-room-badge.is-copied {
+  background: #ecfdf5;
+  border-color: #10b981;
+  color: #047857;
+  box-shadow: 0 8px 22px -4px rgba(16, 185, 129, 0.3);
+}
+
+/* Floating Glass Toolbars */
+.canvas-toolbar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 18px;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 22px;
+  box-shadow:
+    0 12px 32px -8px rgba(15, 23, 42, 0.1),
+    0 2px 6px rgba(15, 23, 42, 0.04);
+  height: fit-content;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.canvas-toolbar:hover {
+  box-shadow:
+    0 18px 40px -10px rgba(15, 23, 42, 0.14),
+    0 4px 10px rgba(15, 23, 42, 0.05);
+}
+
+.canvas-toolbar-left {
+  min-width: 112px;
+  gap: 22px;
+  animation: slideInLeft 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.canvas-toolbar-right {
+  min-width: 192px;
+  animation: slideInRight 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Tool Sections */
+.tool-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.tool-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #64748b;
+}
+
+/* Modern Swatch Color Picker */
+.color-picker-input {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
+}
+
+.color-picker-input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.color-picker-input::-webkit-color-swatch {
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.14), 0 6px 14px rgba(15, 23, 42, 0.15);
+}
+
+.color-picker-input:hover:not(:disabled) {
+  transform: scale(1.1);
+}
+
+.color-picker-input:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* Custom Range Slider */
+.width-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 84px;
+  height: 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  outline: none;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.width-slider:hover {
+  background: #cbd5e1;
+}
+
+.width-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #4f46e5;
+  border: 3px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(79, 70, 229, 0.45);
+  cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.width-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+}
+
+.width-value {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #334155;
+  background: #f1f5f9;
+  padding: 4px 10px;
+  border-radius: 8px;
+}
+
+/* Canvas Board Container */
+.canvas-board-wrapper {
+  position: relative;
+  border-radius: 18px;
+  animation: canvasPopIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: box-shadow 0.3s ease;
+}
+
+.canvas-board-wrapper:hover {
+  box-shadow: 0 24px 60px -15px rgba(79, 70, 229, 0.14);
+}
+
+/* Brush Preview Stage */
+.brush-preview-stage {
+  width: 72px;
+  height: 72px;
+  border-radius: 18px;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.brush-preview-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(15, 23, 42, 0.22);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease;
+}
+
+/* Side-by-Side Row for Undo / Redo */
+.canvas-btn-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+/* Action Buttons */
+.canvas-btn {
+  width: 100%;
+  padding: 11px 14px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+  transition:
+    transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.2s ease,
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.canvas-btn:hover {
+  transform: translateY(-2px);
+}
+
+.canvas-btn:active {
+  transform: translateY(0) scale(0.97);
+}
+
+/* Undo / Redo Buttons */
+.btn-secondary {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.btn-secondary:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+  box-shadow: 0 6px 14px -4px rgba(15, 23, 42, 0.15);
+}
+
+/* Eraser Button */
+.btn-eraser {
+  background: #eef2ff;
+  color: #4338ca;
+  box-shadow: 0 2px 6px rgba(67, 56, 202, 0.08);
+}
+
+.btn-eraser:hover {
+  background: #e0e7ff;
+  box-shadow: 0 8px 18px -4px rgba(67, 56, 202, 0.22);
+}
+
+.btn-eraser.is-active {
+  background: linear-gradient(135deg, #f43f5e, #e11d48);
+  color: #ffffff;
+  box-shadow: 0 8px 20px -4px rgba(225, 29, 72, 0.45);
+  animation: softPulse 1.8s infinite;
+}
+
+/* Clear Button */
+.btn-clear {
+  background: #fff1f2;
+  color: #e11d48;
+}
+
+.btn-clear:hover {
+  background: #e11d48;
+  color: #ffffff;
+  box-shadow: 0 8px 18px -4px rgba(225, 29, 72, 0.35);
+}
+
+/* Replay Button */
+.btn-replay {
+  background: linear-gradient(135deg, #4f46e5, #6366f1);
+  color: #ffffff;
+  box-shadow: 0 6px 16px -4px rgba(79, 70, 229, 0.4);
+}
+
+.btn-replay:hover {
+  box-shadow: 0 10px 24px -4px rgba(79, 70, 229, 0.55);
+}
+
+.btn-replay.is-replaying {
+  background: linear-gradient(135deg, #0ea5e9, #6366f1);
+  animation: softPulse 1.2s infinite;
+}
+
+/* Download PNG Button */
+.btn-download {
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #ffffff;
+  box-shadow: 0 6px 16px -4px rgba(16, 185, 129, 0.4);
+}
+
+.btn-download:hover {
+  box-shadow: 0 10px 24px -4px rgba(16, 185, 129, 0.55);
+}
+
+/* Keyframe Animations */
+@keyframes slideDownFade {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -14px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@keyframes slideInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes canvasPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes softPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.38);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(99, 102, 241, 0);
+  }
+}

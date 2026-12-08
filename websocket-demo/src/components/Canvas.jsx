@@ -1,94 +1,76 @@
-import React, { useRef, useState,useEffect } from 'react'
+import React, { useRef, useState, useEffect } from 'react'
 import { ReactSketchCanvas } from 'react-sketch-canvas'
 import './Canvas.css'
 
-export default function Canvas({code}) {
+export default function Canvas({ code }) {
   const canvasRef = useRef(null)
   const [savedStrokes, setSavedStrokes] = useState([])
   const [isReplaying, setIsReplaying] = useState(false)
   const [strokeColor, setStrokeColor] = useState('#ff0000')
   const [strokeWidth, setStrokeWidth] = useState(4)
   const [isEraserOn, setIsEraserOn] = useState(false)
-  const [strokeData, setStrokeData] = useState([])
-  const [socket, setSocket] = useState(null);
+  const [copied, setCopied] = useState(false)
+  const [socket, setSocket] = useState(null)
   const prevColorRef = useRef(strokeColor)
 
-    useEffect(() => {
-        const ws = new WebSocket("ws://localhost:8000");
-        setSocket(ws);
+  useEffect(() => {
+    const ws = new WebSocket("ws://localhost:8000")
+    setSocket(ws)
 
-        ws.onopen = () => {
-            console.log("Connected to server");
-           
-            ws.send(JSON.stringify({ type: "join", room: code }));  
-        };
+    ws.onopen = () => {
+      console.log("Connected to server")
+      ws.send(JSON.stringify({ type: "join", room: code }))
+    }
 
-        ws.onmessage = async (event) => {
-            try {
-            const data = JSON.parse(event.data);
-            
+    ws.onmessage = async (event) => {
+      try {
+        const data = JSON.parse(event.data)
 
-            if (data.type === "stroke" && data.stroke) {
-                await drawIncomingStroke(data.stroke);
-            }
-            } catch (err) {
-            console.error("Error parsing broadcast message:", err);
-            }
-        };
+        if (data.type === "stroke" && data.stroke) {
+          await drawIncomingStroke(data.stroke)
+        }
+      } catch (err) {
+        console.error("Error parsing broadcast message:", err)
+      }
+    }
 
-        ws.onclose = () => console.log("Disconnected from server");
-        return () => ws.close();
-        }, [code]);
-
-
-
+    ws.onclose = () => console.log("Disconnected from server")
+    return () => ws.close()
+  }, [code])
 
   const styles = {
-    border: '2px solid #9c9c9c',
+    border: '1px solid rgba(15, 23, 42, 0.08)',
+    borderRadius: '18px',
     margin: 'auto',
     display: 'block',
-    backgroundColor: 'white',
+    backgroundColor: '#ffffff',
+    boxShadow: '0 20px 50px -12px rgba(15, 23, 42, 0.12), 0 4px 12px rgba(15, 23, 42, 0.05)',
+    overflow: 'hidden',
   }
 
+  const drawIncomingStroke = async (strokeData) => {
+    if (!canvasRef.current || !strokeData) return
 
-    const drawIncomingStroke = async (strokeData) => {
-  if (!canvasRef.current || !strokeData) {
-    
-    return;
-  }
+    try {
+      const incomingColor = strokeData.strokeColor || "#000000"
+      const incomingWidth = strokeData.strokeWidth || 2
+      const paths = Array.isArray(strokeData.paths) ? strokeData.paths : []
 
-  try {
-    const strokeColor = strokeData.strokeColor || "#000000";
-    const strokeWidth = strokeData.strokeWidth || 2;
-    const paths = Array.isArray(strokeData.paths) ? strokeData.paths : [];
+      if (paths.length === 0) return
 
-    if (paths.length === 0) {
-      
-      return;
+      const fullStroke = {
+        drawMode: true,
+        strokeColor: incomingColor,
+        strokeWidth: incomingWidth,
+        paths,
+      }
+
+      setSavedStrokes((prev) => [...prev, fullStroke])
+      await canvasRef.current.loadPaths([fullStroke])
+    } catch (err) {
+      console.error("Error drawing incoming stroke:", err)
     }
-
-    const animatedStroke = {
-      drawMode: true,
-      strokeColor,
-      strokeWidth,
-      paths: [],
-    };
-
-   
-    for (let i = 0; i < paths.length; i++) {
-      animatedStroke.paths.push(paths[i]);
-      await canvasRef.current.loadPaths([animatedStroke]);
-      await new Promise((r) => setTimeout(r, 5));
-    }
-
-   
-  } catch (err) {
-    console.error("Error drawing incoming stroke:", err);
   }
-};
-
-
-
 
   const handleStroke = async () => {
     if (!canvasRef.current) return
@@ -97,37 +79,19 @@ export default function Canvas({code}) {
       if (strokes?.length) {
         setSavedStrokes(strokes)
 
-       
-        
         if (socket && socket.readyState === WebSocket.OPEN) {
-        const payload = {
+          const payload = {
             type: "stroke",
-            room: code, 
+            room: code,
             stroke: strokes[strokes.length - 1],
-        };
-        socket.send(JSON.stringify(payload));
-        
+          }
+          socket.send(JSON.stringify(payload))
         }
-
-
-        
-        const formattedData = strokes.map((stroke, index) => ({
-          id: index + 1,
-          color: stroke.strokeColor,
-          width: stroke.strokeWidth,
-          points: stroke.paths.map((p) => ({
-            x: parseFloat(p.x.toFixed(2)),
-            y: parseFloat(p.y.toFixed(2)),
-          })),
-        }))
-
-       
       }
     } catch (err) {
       console.error('Error while exporting paths:', err)
     }
   }
-
 
   const handleReplay = async () => {
     if (!canvasRef.current || savedStrokes.length === 0) {
@@ -138,34 +102,46 @@ export default function Canvas({code}) {
     setIsReplaying(true)
     await canvasRef.current.clearCanvas()
 
+    const completedStrokes = []
+
     for (let s = 0; s < savedStrokes.length; s++) {
       const stroke = savedStrokes[s]
-      const animatedStroke = {
+      if (!stroke.paths || stroke.paths.length === 0) continue
+
+      const currentPoints = []
+
+      for (let i = 0; i < stroke.paths.length; i++) {
+        currentPoints.push(stroke.paths[i])
+
+        await canvasRef.current.clearCanvas()
+        await canvasRef.current.loadPaths([
+          ...completedStrokes,
+          {
+            drawMode: true,
+            strokeColor: stroke.strokeColor,
+            strokeWidth: stroke.strokeWidth,
+            paths: [...currentPoints],
+          },
+        ])
+
+        await new Promise((r) => setTimeout(r, 10))
+      }
+
+      completedStrokes.push({
         drawMode: true,
         strokeColor: stroke.strokeColor,
         strokeWidth: stroke.strokeWidth,
-        paths: [],
-      }
-
-      for (let i = 0; i < stroke.paths.length; i++) {
-        animatedStroke.paths.push(stroke.paths[i])
-        await canvasRef.current.loadPaths([animatedStroke])
-        await new Promise((r) => setTimeout(r, 10))
-      }
-      await new Promise((r) => setTimeout(r, 5))
+        paths: [...currentPoints],
+      })
     }
 
     setIsReplaying(false)
-    
   }
-
 
   const handleClear = () => {
     if (!canvasRef.current) return
     canvasRef.current.clearCanvas()
-   
   }
-
 
   const toggleEraser = () => {
     if (isEraserOn) {
@@ -178,68 +154,79 @@ export default function Canvas({code}) {
     }
   }
 
+  const handleCopyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(code)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1800)
+    } catch (err) {
+      console.error('Failed to copy room code:', err)
+    }
+  }
+
+  const handleUndo = () => {
+    if (!canvasRef.current) return
+    canvasRef.current.undo()
+  }
+
+  const handleRedo = () => {
+    if (!canvasRef.current) return
+    canvasRef.current.redo()
+  }
+
+  const handleDownload = async () => {
+    if (!canvasRef.current) return
+    try {
+      const dataUrl = await canvasRef.current.exportImage('png')
+      const link = document.createElement('a')
+      link.href = dataUrl
+      link.download = `live-canvas-${code || 'drawing'}.png`
+      link.click()
+    } catch (err) {
+      console.error('Failed to export PNG:', err)
+    }
+  }
+
   return (
-    <div
-      style={{
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-        gap: '20px',
-        marginTop: '20px',
-        position: 'relative',
-      }}
-    >
-        <h4>Your Canvas : {code}</h4>
-      {/* 🎨 Left Toolbar - Color + Width */}
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: '20px',
-          padding: '20px',
-          backgroundColor: '#f8f8f8',
-          borderRadius: '10px',
-          boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
-          height: 'fit-content',
-        }}
+    <div className="canvas-workspace">
+      <button
+        type="button"
+        onClick={handleCopyCode}
+        className={`canvas-room-badge ${copied ? 'is-copied' : ''}`}
+        title="Click to copy room code"
       >
-        {/* Color Picker */}
-        <div style={{ textAlign: 'center' }}>
-          <strong>Color</strong>
+        {copied ? 'Copied!' : `Your Canvas : ${code}`}
+      </button>
+
+      {/* Left Toolbar - Color + Width */}
+      <div className="canvas-toolbar canvas-toolbar-left">
+        <div className="tool-section">
+          <strong className="tool-label">Color</strong>
           <input
             type="color"
             value={strokeColor}
             disabled={isEraserOn}
             onChange={(e) => setStrokeColor(e.target.value)}
-            style={{
-              cursor: 'pointer',
-              width: '60px',
-              height: '40px',
-              border: 'none',
-              background: 'none',
-              marginTop: '10px',
-            }}
+            className="color-picker-input"
           />
         </div>
 
-        {/* Stroke Width Slider */}
-        <div style={{ textAlign: 'center' }}>
-          <strong>Width</strong>
+        <div className="tool-section">
+          <strong className="tool-label">Width</strong>
           <input
             type="range"
             min="1"
             max="20"
             value={strokeWidth}
             onChange={(e) => setStrokeWidth(Number(e.target.value))}
-            style={{ cursor: 'pointer', width: '60px', writingMode: 'bt-lr' }}
+            className="width-slider"
           />
-          <div>{strokeWidth}px</div>
+          <div className="width-value">{strokeWidth}px</div>
         </div>
       </div>
 
-      {/* 🖌️ Canvas */}
-      <div style={{ position: 'relative' }}>
+      {/* Canvas */}
+      <div className="canvas-board-wrapper">
         <ReactSketchCanvas
           ref={canvasRef}
           style={styles}
@@ -251,77 +238,48 @@ export default function Canvas({code}) {
         />
       </div>
 
-      {/* 🧽 Right Toolbar - Eraser + Preview */}
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: '20px',
-          padding: '20px',
-          backgroundColor: '#f8f8f8',
-          borderRadius: '10px',
-          boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
-          height: 'fit-content',
-        }}
-      >
-        {/* Brush Preview */}
-        <div
-          style={{
-            width: '50px',
-            height: '50px',
-            borderRadius: '50%',
-            backgroundColor: strokeColor,
-            border: '2px solid #444',
-            transform: `scale(${strokeWidth / 8})`,
-            transition: 'all 0.2s ease',
-          }}
-          title={`Color: ${strokeColor}, Width: ${strokeWidth}px`}
-        ></div>
+      {/* Right Toolbar - Preview + Actions */}
+      <div className="canvas-toolbar canvas-toolbar-right">
+        <div className="brush-preview-stage">
+          <div
+            className="brush-preview-dot"
+            style={{
+              backgroundColor: strokeColor,
+              transform: `scale(${strokeWidth / 8})`,
+            }}
+            title={`Color: ${strokeColor}, Width: ${strokeWidth}px`}
+          ></div>
+        </div>
 
-        {/* Eraser Toggle */}
+        <div className="canvas-btn-row">
+          <button onClick={handleUndo} className="canvas-btn btn-secondary">
+            Undo
+          </button>
+          <button onClick={handleRedo} className="canvas-btn btn-secondary">
+            Redo
+          </button>
+        </div>
+
         <button
           onClick={toggleEraser}
-          style={{
-            padding: '10px 20px',
-            cursor: 'pointer',
-            backgroundColor: isEraserOn ? '#ff4444' : '#007bff',
-            color: 'white',
-            border: 'none',
-            borderRadius: '6px',
-            fontWeight: 'bold',
-          }}
+          className={`canvas-btn btn-eraser ${isEraserOn ? 'is-active' : ''}`}
         >
           {isEraserOn ? 'Eraser On' : 'Eraser Off'}
         </button>
 
-        <button
-          onClick={handleClear}
-          style={{
-            padding: '10px 20px',
-            cursor: 'pointer',
-            backgroundColor: '#ff4444',
-            color: 'white',
-            border: 'none',
-            borderRadius: '6px',
-          }}
-        >
+        <button onClick={handleClear} className="canvas-btn btn-clear">
           Clear Canvas
         </button>
 
         <button
           onClick={handleReplay}
-          style={{
-            marginRight: '10px',
-            padding: '10px 20px',
-            cursor: 'pointer',
-            backgroundColor: '#007bff',
-            color: 'white',
-            border: 'none',
-            borderRadius: '6px',
-          }}
+          className={`canvas-btn btn-replay ${isReplaying ? 'is-replaying' : ''}`}
         >
           Replay Saved Strokes
+        </button>
+
+        <button onClick={handleDownload} className="canvas-btn btn-download">
+          Download PNG
         </button>
       </div>
     </div>
